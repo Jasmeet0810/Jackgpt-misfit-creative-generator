@@ -1,49 +1,39 @@
+import os
+
 import streamlit as st
 
-# App Config
-st.set_page_config(page_title="JackGPT: Misfit Creative Generator", page_icon="🌀")
+from ideas import VOICES, built_in, with_ai
 
-# Header
-st.title("🌀 JackGPT: The Misfit Creative Generator")
-st.caption("Choose your alter ego and spark a brand idea like no other.")
+AI_IDEAS_PER_VISIT = 5
 
-# Persona selection
-persona = st.selectbox("🎭 Pick a Personality", ["The Dreamer", "The Analyst", "The Rebel"])
+st.set_page_config(page_title="JackGPT: the misfit creative generator", page_icon="🌀")
+st.title("JackGPT")
+st.write("Give it a brief, pick a personality, and get a brand idea with a first step to try.")
 
-# Prompt input
-user_prompt = st.text_input("📝 Enter a brand or experience prompt")
 
-# Function to generate ideas based on persona
-def generate_idea(persona, prompt):
-    if not prompt.strip():
-        return "Please enter a valid prompt."
+def api_key() -> str:
+    try:
+        return st.secrets["ANTHROPIC_API_KEY"]
+    except (FileNotFoundError, KeyError):
+        return os.environ.get("ANTHROPIC_API_KEY", "")
 
-    if persona == "The Dreamer":
-        return (
-            f"🌙 *Imagine this...*\n\n"
-            f"{prompt} becomes a floating daydream. Picture soft clouds, ambient soundscapes, and poetry tucked into coffee sleeves. "
-            f"Every moment in this brand is a whisper, not a scream. The café moves, just like your imagination."
-        )
 
-    elif persona == "The Analyst":
-        return (
-            f"📊 *Strategic Overview:*\n\n"
-            f"The concept — '{prompt}' — aligns with Q2 behavioral trends showing a 32% spike in demand for mobile, immersive experiences. "
-            f"Targeting Gen Z and urban millennials, a moving café combines novelty with 'destinationless' engagement. "
-            f"Recommended: geo-targeted influencer collaborations and real-time heatmapping to track footfall-to-carriage conversions."
-        )
+with st.form("brief"):
+    voice = st.radio("Personality", list(VOICES), horizontal=True)
+    brief = st.text_input("Your brief", placeholder="A pop-up bookshop on a train", max_chars=200)
+    sent = st.form_submit_button("Give me an idea", type="primary")
 
-    elif persona == "The Rebel":
-        return (
-            f"🔥 *Forget the rules...*\n\n"
-            f"'{prompt}'? Perfect. Let’s serve espresso in motion, with punk bands on train platforms and menus printed on vinyl records. "
-            f"No reservations, no Wi-Fi, no mercy. Name it 'Off the Rails'—a café for runaways and rebels only."
-        )
+if sent and not brief.strip():
+    st.warning("Write a brief first, even three words.")
+elif sent:
+    key, used, idea = api_key(), st.session_state.get("used", 0), None
+    if key and used < AI_IDEAS_PER_VISIT:
+        with st.spinner("Thinking…"):
+            idea = with_ai(voice, brief.strip(), key)
+        st.session_state["used"] = used + 1
+    source = "Written by AI" if idea else "Written by the built-in idea writer"
+    st.subheader(f"{voice} says")
+    st.markdown(idea or built_in(voice, brief.strip()))
+    st.caption(source)
 
-# Button logic
-if st.button("🚀 Generate My Brand Idea"):
-    if user_prompt.strip():
-        idea = generate_idea(persona, user_prompt)
-        st.markdown(f"### 💡 {persona} says:\n\n{idea}")
-    else:
-        st.warning("⚠️ Please enter a prompt to generate an idea.")
+st.caption("Built by [Jasmeet Kaur](https://jasmeet08.vercel.app)")
